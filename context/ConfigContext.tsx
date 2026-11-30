@@ -2,6 +2,11 @@ import React, { createContext, useContext, useState, useEffect, useCallback } fr
 import { RestaurantConfig, ThemeConfig, UploadedAppFile } from '../types';
 import { bolinaConfig, getActiveConfig } from '../config/restaurant';
 import api from '../services/api';
+import {
+    normalizePublicOrigin,
+    parseRestaurantRouteFromLocation,
+    resolveAppPublicOrigin,
+} from '../utils/qrUrls';
 
 interface ConfigContextType {
     config: RestaurantConfig;
@@ -22,19 +27,14 @@ const APPS_STORAGE_KEY = 'global_apps_registry';
 const CURRENT_APP_KEY = 'current_active_app_id';
 
 export const ConfigProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-    const searchParams = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : new URLSearchParams();
-    const hashParams = typeof window !== 'undefined' ? new URLSearchParams(window.location.hash.replace(/^#\/?\??/, '')) : new URLSearchParams();
-    
-    const isExplicitMaster = searchParams.get('master') === 'true' || hashParams.get('master') === 'true';
-    const isClientUrl = !isExplicitMaster && (searchParams.get('client') === 'true' || hashParams.get('client') === 'true');
-    const isOwnerUrl = !isExplicitMaster && (searchParams.get('admin') === 'true' || hashParams.get('admin') === 'true');
-
-    const isMasterAdmin = isExplicitMaster || (!isClientUrl && !isOwnerUrl);
+    const initialRoute = parseRestaurantRouteFromLocation();
+    const isMasterAdmin = initialRoute.isMasterAdmin;
     const [isInitializing, setIsInitializing] = useState(true);
+    const [notFoundAppId, setNotFoundAppId] = useState<string | null>(null);
 
     const [config, setConfigState] = useState<RestaurantConfig>(() => {
         const init = getActiveConfig();
-        api.setApiAppId(init.id);
+        api.setApiAppId(initialRoute.appId || init.id);
         return init;
     });
     const [isFactoryMode, setIsFactoryMode] = useState(isMasterAdmin);
@@ -43,19 +43,20 @@ export const ConfigProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
     useEffect(() => {
         const loadRegistry = async () => {
+            const currentRoute = parseRestaurantRouteFromLocation();
             try {
                 let fbApps = await api.getApps();
                 if (fbApps.length === 0) {
-                   fbApps = [bolinaConfig];
+                    fbApps = [bolinaConfig];
                 }
-                
+
                 const savedApps = localStorage.getItem(APPS_STORAGE_KEY);
                 let apps = [...fbApps];
-                
+
                 if (savedApps) {
                     const parsed = JSON.parse(savedApps);
-                    const others = Array.isArray(parsed) 
-                         ? parsed.filter((a: any) => a.id !== bolinaConfig.id && !fbApps.some(fba => fba.id === a.id))
+                    const others = Array.isArray(parsed)
+                        ? parsed.filter((a: any) => a.id !== bolinaConfig.id && !fbApps.some(fba => fba.id === a.id))
                         : [];
                     for (const a of others) {
                         await api.saveApp(a, true);
@@ -63,61 +64,105 @@ export const ConfigProvider: React.FC<{ children: React.ReactNode }> = ({ childr
                     }
                     localStorage.removeItem(APPS_STORAGE_KEY);
                 }
-                
+
                 if (!apps.some(a => a.id === bolinaConfig.id)) {
                     apps.unshift(bolinaConfig);
                 }
-                
-                setAvailableApps(apps);
 
-                if (!isMasterAdmin) {
-                    const appIdParam = searchParams.get('app') || hashParams.get('app');
-                    const lastAppId = appIdParam || localStorage.getItem(CURRENT_APP_KEY);
-                    if (lastAppId) {
-                        const app = apps.find(a => a.id === lastAppId);
-                        if (app) {
-                            api.setApiAppId(app.id); setConfigState(app);
+                if (!currentRoute.isMasterAdmin) {
+                    const appIdParam = currentRoute.appId;
+                    let targetApp = appIdParam ? apps.find(a => a.id === appIdParam) : undefined;
+
+                    if (appIdParam && !targetApp) {
+                        const directApp = await api.getAppById(appIdParam);
+                        if (directApp) {
+                            targetApp = directApp;
+                            apps = [...apps, directApp];
                         }
                     }
+
+                    if (!targetApp && !appIdParam) {
+                        const lastAppId = localStorage.getItem(CURRENT_APP_KEY);
+                        targetApp = (lastAppId && apps.find(a => a.id === lastAppId)) || bolinaConfig;
+                    }
+
+                    setAvailableApps(apps);
+
+                    if (targetApp) {
+                        api.setApiAppId(targetApp.id);
+                        setConfigState(targetApp);
+                        setNotFoundAppId(null);
+                    } else if (appIdParam) {
+                        setNotFoundAppId(appIdParam);
+                    }
+                    setShowMasterPanelButton(false);
                     setIsFactoryMode(false);
+                } else {
+                    setAvailableApps(apps);
                 }
             } catch (e) {
                 console.error("Error cargando registro de apps:", e);
-                setAvailableApps([bolinaConfig]);
-            } finally { setIsInitializing(false); }
+                if (!currentRoute.isMasterAdmin && currentRoute.appId) {
+                    const directApp = await api.getAppById(currentRoute.appId);
+                    if (directApp) {
+                        api.setApiAppId(directApp.id);
+                        setConfigState(directApp);
+                        setAvailableApps([bolinaConfig, directApp]);
+                        setNotFoundAppId(null);
+                    } else {
+                        setNotFoundAppId(currentRoute.appId);
+                    }
+                    setShowMasterPanelButton(false);
+                    setIsFactoryMode(false);
+                } else {
+                    setAvailableApps([bolinaConfig]);
+                }
+            } finally {
+                setIsInitializing(false);
+            }
         };
         loadRegistry();
 
-        const handleHashChange = () => {
-            const sp = new URLSearchParams(window.location.search);
-            const hp = new URLSearchParams(window.location.hash.replace(/^#\/?\??/, ''));
-            const explicitMaster = sp.get('master') === 'true' || hp.get('master') === 'true';
-            const clientUrl = !explicitMaster && (sp.get('client') === 'true' || hp.get('client') === 'true');
-            const ownerUrl = !explicitMaster && (sp.get('admin') === 'true' || hp.get('admin') === 'true');
-            const master = explicitMaster || (!clientUrl && !ownerUrl);
-
-            setShowMasterPanelButton(master);
-            if (master) {
+        const handleRouteChange = async () => {
+            const route = parseRestaurantRouteFromLocation();
+            setShowMasterPanelButton(route.isMasterAdmin);
+            if (route.isMasterAdmin) {
+                setNotFoundAppId(null);
                 setIsFactoryMode(true);
             } else {
-                const targetAppId = sp.get('app') || hp.get('app');
-                setAvailableApps(currentApps => {
-                    if (targetAppId) {
-                        const found = currentApps.find(a => a.id === targetAppId);
-                        if (found) {
-                            api.setApiAppId(found.id);
-                            setConfigState(found);
+                const targetAppId = route.appId;
+                setIsFactoryMode(false);
+                if (targetAppId) {
+                    let foundLocal: RestaurantConfig | undefined;
+                    setAvailableApps(currentApps => {
+                        foundLocal = currentApps.find(a => a.id === targetAppId);
+                        if (foundLocal) {
+                            api.setApiAppId(foundLocal.id);
+                            setConfigState(foundLocal);
+                            setNotFoundAppId(null);
+                        }
+                        return currentApps;
+                    });
+                    if (!foundLocal) {
+                        const directApp = await api.getAppById(targetAppId);
+                        if (directApp) {
+                            api.setApiAppId(directApp.id);
+                            setConfigState(directApp);
+                            setNotFoundAppId(null);
+                            setAvailableApps(prev => (prev.some(a => a.id === directApp.id) ? prev : [...prev, directApp]));
                         }
                     }
-                    return currentApps;
-                });
-                setIsFactoryMode(false);
+                }
             }
         };
 
-        window.addEventListener('hashchange', handleHashChange);
-        return () => window.removeEventListener('hashchange', handleHashChange);
-    }, [isMasterAdmin]);
+        window.addEventListener('hashchange', handleRouteChange);
+        window.addEventListener('popstate', handleRouteChange);
+        return () => {
+            window.removeEventListener('hashchange', handleRouteChange);
+            window.removeEventListener('popstate', handleRouteChange);
+        };
+    }, []);
 
     const loadApp = (id: string) => {
         try {
@@ -166,12 +211,15 @@ export const ConfigProvider: React.FC<{ children: React.ReactNode }> = ({ childr
                 }
             }
 
+            const fixedOrigin = resolveAppPublicOrigin(undefined, availableApps);
+
             const newApp: RestaurantConfig = {
                 id: newId,
                 name: name,
                 slogan: newSlogan,
                 theme: finalTheme,
                 adminPassword: '1234',
+                publicUrl: fixedOrigin,
                 initialPlatos: newPlatos,
                 ...(logoUrl ? { logoUrl } : {}),
                 ...(sectionOrder ? { sectionOrder } : {}),
@@ -221,7 +269,12 @@ export const ConfigProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     
     const updateAppConfig = async (updates: Partial<RestaurantConfig>) => {
         try {
-            const updated = { ...config, ...updates };
+            const sanitizedUpdates: Partial<RestaurantConfig> = { ...updates };
+            if (typeof sanitizedUpdates.publicUrl === 'string') {
+                const normalized = normalizePublicOrigin(sanitizedUpdates.publicUrl);
+                if (normalized) sanitizedUpdates.publicUrl = normalized;
+            }
+            const updated = { ...config, ...sanitizedUpdates };
             await api.saveApp(updated, false);
             setConfigState(updated);
             setAvailableApps(prev => prev.map(a => a.id === updated.id ? updated : a));
@@ -234,7 +287,12 @@ export const ConfigProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         try {
             const target = availableApps.find(a => a.id === id);
             if (!target) return;
-            const updated = { ...target, ...updates };
+            const sanitizedUpdates: Partial<RestaurantConfig> = { ...updates };
+            if (typeof sanitizedUpdates.publicUrl === 'string') {
+                const normalized = normalizePublicOrigin(sanitizedUpdates.publicUrl);
+                if (normalized) sanitizedUpdates.publicUrl = normalized;
+            }
+            const updated = { ...target, ...sanitizedUpdates };
             await api.saveApp(updated, false);
             setAvailableApps(prev => prev.map(a => a.id === id ? updated : a));
             if (config.id === id) {
@@ -246,8 +304,28 @@ export const ConfigProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         }
     };
 
-    if (isInitializing && !isMasterAdmin)
- return <div className="min-h-screen bg-slate-900 flex items-center justify-center"><div className="animate-pulse flex flex-col items-center gap-4"><div className="w-12 h-12 border-4 border-slate-700 border-t-white rounded-full animate-spin"></div><p className="text-slate-400 font-medium">Cargando restaurante...</p></div></div>;
+    if (isInitializing && !isMasterAdmin) {
+        return <div className="min-h-screen bg-slate-900 flex items-center justify-center"><div className="animate-pulse flex flex-col items-center gap-4"><div className="w-12 h-12 border-4 border-slate-700 border-t-white rounded-full animate-spin"></div><p className="text-slate-400 font-medium">Cargando restaurante...</p></div></div>;
+    }
+
+    if (notFoundAppId && !isMasterAdmin) {
+        return (
+            <div className="min-h-screen bg-slate-950 text-white flex items-center justify-center p-6">
+                <div className="max-w-sm w-full bg-slate-900 border border-slate-700 rounded-2xl p-6 text-center space-y-4">
+                    <h2 className="text-lg font-bold">No se pudo cargar la carta</h2>
+                    <p className="text-sm text-slate-400">
+                        Comprueba tu conexión a internet y vuelve a intentarlo.
+                    </p>
+                    <button
+                        onClick={() => window.location.reload()}
+                        className="w-full py-2.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold rounded-xl text-sm transition-colors"
+                    >
+                        Reintentar
+                    </button>
+                </div>
+            </div>
+        );
+    }
 
     return (
         <ConfigContext.Provider value={{
@@ -260,7 +338,9 @@ export const ConfigProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             updateAppById,
             createApp,
             deleteApp,
-            enterFactory: () => setIsFactoryMode(true),
+            enterFactory: () => {
+                if (showMasterPanelButton) setIsFactoryMode(true);
+            },
             exitFactory: () => setIsFactoryMode(false)
         }}>
             {children}

@@ -13,28 +13,37 @@ const IconSettings = () => <svg xmlns="http://www.w3.org/2000/svg" width="18" he
 const IconHome = () => <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>;
 
 const getUrlFlags = () => {
-    if (typeof window === 'undefined') return { isAdminUrl: false };
+    if (typeof window === 'undefined') return { isAdminUrl: false, isDirectRestaurantUrl: false };
     const searchParams = new URLSearchParams(window.location.search);
-    const hashParams = new URLSearchParams(window.location.hash.replace(/^#\/?\??/, ''));
+    const rawHash = window.location.hash || '';
+    const hashQuery = rawHash.includes('?') ? rawHash.slice(rawHash.indexOf('?') + 1) : rawHash.replace(/^#\/?/, '');
+    const hashParams = new URLSearchParams(hashQuery);
     const isPathGestion = window.location.pathname.toLowerCase().includes('/gestion');
+    const isExplicitMaster = searchParams.get('master') === 'true' || hashParams.get('master') === 'true';
     const isAdminUrl =
-        searchParams.get('admin') === 'true' ||
-        hashParams.get('admin') === 'true' ||
-        window.location.hash === '#admin' ||
-        isPathGestion;
-    return { isAdminUrl };
+        !isExplicitMaster &&
+        (searchParams.get('admin') === 'true' ||
+            hashParams.get('admin') === 'true' ||
+            rawHash === '#admin' ||
+            isPathGestion);
+    const isClientUrl =
+        !isExplicitMaster &&
+        (searchParams.get('client') === 'true' || hashParams.get('client') === 'true');
+    const hasAppId = Boolean((searchParams.get('app') || hashParams.get('app') || '').trim());
+    const isDirectRestaurantUrl = !isExplicitMaster && (isAdminUrl || isClientUrl || hasAppId);
+    return { isAdminUrl, isDirectRestaurantUrl };
 };
 
 const MainLayout = () => {
     const { config, isFactoryMode, showMasterPanelButton, enterFactory } = useConfig();
-    const [isAdminUrl, setIsAdminUrl] = useState(() => getUrlFlags().isAdminUrl);
+    const [urlFlags, setUrlFlags] = useState(() => getUrlFlags());
     const [isAdminMode, setIsAdminMode] = useState(() => getUrlFlags().isAdminUrl);
 
     useEffect(() => {
         const handleUrlChange = () => {
-            const { isAdminUrl: nextAdmin } = getUrlFlags();
-            setIsAdminUrl(nextAdmin);
-            setIsAdminMode(nextAdmin);
+            const next = getUrlFlags();
+            setUrlFlags(next);
+            setIsAdminMode(next.isAdminUrl);
         };
         window.addEventListener('hashchange', handleUrlChange);
         window.addEventListener('popstate', handleUrlChange);
@@ -44,7 +53,7 @@ const MainLayout = () => {
         };
     }, []);
     
-    const hasAdminAccess = showMasterPanelButton || isAdminUrl;
+    const hasAdminAccess = showMasterPanelButton || urlFlags.isAdminUrl;
 
     useEffect(() => {
         document.title = `${config.name} - Carta Digital`;
@@ -61,7 +70,7 @@ const MainLayout = () => {
         fresh: 'bg-emerald-50/30 text-emerald-950'
     };
 
-    if (isFactoryMode) {
+    if (isFactoryMode && !urlFlags.isDirectRestaurantUrl) {
         return <FactoryDashboard />;
     }
 

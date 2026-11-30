@@ -1,15 +1,19 @@
-
 import React, { useState, useEffect, useRef } from 'react';
 import html2canvas from 'html2canvas';
 import { IconChevronLeft, FlagES, FlagEU, FlagEN, FlagFR, FlagDE, FlagIT } from '../icons';
 import { useConfig } from '../../context/ConfigContext';
+import {
+    resolveAppPublicOrigin,
+    normalizePublicOrigin,
+    isSafeRestaurantQrUrl,
+} from '../../utils/qrUrls';
 
 interface GestionQRProps {
     setView: (view: 'home') => void;
 }
 
 const GestionQR: React.FC<GestionQRProps> = ({ setView }) => {
-    const { config } = useConfig();
+    const { config, availableApps, updateAppConfig } = useConfig();
     const [cleanUrl, setCleanUrl] = useState('');
     const [adminCleanUrl, setAdminCleanUrl] = useState('');
     const [adminQrUrl, setAdminQrUrl] = useState('');
@@ -17,14 +21,23 @@ const GestionQR: React.FC<GestionQRProps> = ({ setView }) => {
     const [dateStr, setDateStr] = useState('');
     const [downloading, setDownloading] = useState(false);
     const [downloadingCartel, setDownloadingCartel] = useState(false);
-    const [domain, setDomain] = useState(config.publicUrl || (typeof window !== "undefined" ? window.location.origin : "https://tu-dominio.vercel.app"));
-    const { updateAppConfig } = useConfig();
+    const [domainSaved, setDomainSaved] = useState(false);
+    const [domain, setDomain] = useState(() => resolveAppPublicOrigin(config, availableApps));
     const cartelRef = useRef<HTMLDivElement>(null);
 
     useEffect(() => {
-        const originUrl = domain.trim().replace(/\/$/, '');
-        const baseUrl = originUrl + "/#/?app=" + config.id + "&client=true";
-        const adminUrl = originUrl + "/#/?app=" + config.id + "&admin=true";
+        const resolved = resolveAppPublicOrigin(config, availableApps);
+        setDomain(resolved);
+        if (!config.publicUrl && resolved) {
+            updateAppConfig({ publicUrl: resolved }).catch(() => {});
+        }
+    }, [config.id, config.publicUrl]);
+
+    useEffect(() => {
+        const originUrl = normalizePublicOrigin(domain) || resolveAppPublicOrigin(config, availableApps);
+        const safeId = encodeURIComponent(config.id);
+        const baseUrl = originUrl + "/?app=" + safeId + "&client=true";
+        const adminUrl = originUrl + "/?app=" + safeId + "&admin=true";
         setCleanUrl(baseUrl);
         setAdminCleanUrl(adminUrl);
         const now = new Date();
@@ -35,15 +48,32 @@ const GestionQR: React.FC<GestionQRProps> = ({ setView }) => {
     }, [config.id, domain]);
 
     useEffect(() => {
-        if (!cleanUrl) return;
+        if (!cleanUrl || !adminCleanUrl) return;
         const timer = setTimeout(() => {
-            const qrSource = `https://api.qrserver.com/v1/create-qr-code/?data=${encodeURIComponent(cleanUrl)}&size=1000x1000&qzone=1&bgcolor=ffffff`;
-            setQrUrl(qrSource);
-            const adminQrSource = `https://api.qrserver.com/v1/create-qr-code/?data=${encodeURIComponent(adminCleanUrl)}&size=500x500&qzone=1&bgcolor=ffffff`;
-            setAdminQrUrl(adminQrSource);
-        }, 500);
+            if (isSafeRestaurantQrUrl(cleanUrl, config.id, 'client')) {
+                const qrSource = `https://api.qrserver.com/v1/create-qr-code/?data=${encodeURIComponent(cleanUrl)}&size=1000x1000&qzone=1&bgcolor=ffffff`;
+                setQrUrl(qrSource);
+            } else {
+                setQrUrl('');
+            }
+            if (isSafeRestaurantQrUrl(adminCleanUrl, config.id, 'admin')) {
+                const adminQrSource = `https://api.qrserver.com/v1/create-qr-code/?data=${encodeURIComponent(adminCleanUrl)}&size=500x500&qzone=1&bgcolor=ffffff`;
+                setAdminQrUrl(adminQrSource);
+            } else {
+                setAdminQrUrl('');
+            }
+        }, 250);
         return () => clearTimeout(timer);
-    }, [cleanUrl, adminCleanUrl]);
+    }, [cleanUrl, adminCleanUrl, config.id]);
+
+    const handleSaveDomain = async () => {
+        const normalized = normalizePublicOrigin(domain);
+        if (!normalized) return;
+        setDomain(normalized);
+        await updateAppConfig({ publicUrl: normalized });
+        setDomainSaved(true);
+        setTimeout(() => setDomainSaved(false), 2000);
+    };
 
     const handleDownloadCartel = async () => {
         if (!cartelRef.current) return;
@@ -100,11 +130,11 @@ const GestionQR: React.FC<GestionQRProps> = ({ setView }) => {
                     </button>
                     
                     <div className="flex gap-2">
-                        <button onClick={handleDownload} disabled={downloading} className="bg-white text-slate-700 border border-slate-300 px-4 py-2 rounded-lg font-bold hover:bg-slate-50 shadow-sm transition-all flex items-center gap-2 text-sm">
+                        <button onClick={handleDownload} disabled={downloading || !qrUrl} className="bg-white text-slate-700 border border-slate-300 px-4 py-2 rounded-lg font-bold hover:bg-slate-50 shadow-sm transition-all flex items-center gap-2 text-sm disabled:opacity-50">
                             <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
                             {downloading ? '...' : 'Descargar QR'}
                         </button>
-                        <button onClick={handleDownloadCartel} disabled={downloadingCartel} className="bg-slate-800 text-white px-4 py-2 rounded-lg font-bold hover:bg-slate-700 shadow transition-all flex items-center gap-2 text-sm">
+                        <button onClick={handleDownloadCartel} disabled={downloadingCartel || !qrUrl} className="bg-slate-800 text-white px-4 py-2 rounded-lg font-bold hover:bg-slate-700 shadow transition-all flex items-center gap-2 text-sm disabled:opacity-50">
                             <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
                             {downloadingCartel ? '...' : 'Descargar Cartel'}
                         </button>
@@ -114,18 +144,25 @@ const GestionQR: React.FC<GestionQRProps> = ({ setView }) => {
                 {/* Domain Config */}
                 <div className="bg-amber-50 border-b border-amber-200 px-4 py-3 sm:px-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 print:hidden">
                     <div>
-                        <h3 className="font-bold text-amber-900 text-sm">Dominio Público (Importante)</h3>
-                        <p className="text-amber-800 text-xs mt-1">Para evitar la pantalla de bloqueo de Google, debes usar el dominio real donde publiques la app (ej: Vercel, Netlify).</p>
+                        <h3 className="font-bold text-amber-900 text-sm">Dominio Público Fijo</h3>
+                        <p className="text-amber-800 text-xs mt-1">Se guarda fijo para esta app tanto en el QR de Cliente como en el QR de Gestión.</p>
                     </div>
-                    <div className="flex w-full sm:w-auto gap-2">
+                    <div className="flex w-full sm:w-auto gap-2 items-center">
                         <input 
                             type="text" 
                             value={domain} 
                             onChange={(e) => setDomain(e.target.value)}
-                            onBlur={() => updateAppConfig({ publicUrl: domain })}
-                            className="flex-1 sm:w-64 border border-amber-300 rounded-lg px-3 py-1.5 text-sm outline-none focus:border-amber-500 bg-white"
+                            onBlur={handleSaveDomain}
+                            className="flex-1 sm:w-72 border border-amber-300 rounded-lg px-3 py-1.5 text-sm outline-none focus:border-amber-500 bg-white text-slate-800"
                             placeholder="https://mi-restaurante.vercel.app"
                         />
+                        <button
+                            type="button"
+                            onClick={handleSaveDomain}
+                            className="px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold rounded-lg transition-colors whitespace-nowrap"
+                        >
+                            {domainSaved ? 'Guardado' : 'Fijar'}
+                        </button>
                     </div>
                 </div>
 

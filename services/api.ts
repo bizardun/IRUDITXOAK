@@ -138,6 +138,21 @@ const getApps = async (): Promise<RestaurantConfig[]> => {
     }
 };
 
+const getAppById = async (id: string): Promise<RestaurantConfig | null> => {
+    if (!id) return null;
+    try {
+        const snap = await getDoc(doc(db, 'restaurants', id));
+        if (snap.exists() && snap.data()?.name) {
+            return { id: snap.id, ...snap.data() } as RestaurantConfig;
+        }
+        return null;
+    } catch (e) {
+        reportPermissionErrorIfNeeded(e, OperationType.GET, `restaurants/${id}`);
+        console.error(`Error fetching app ${id} from Firebase:`, e);
+        return null;
+    }
+};
+
 const saveApp = async (app: RestaurantConfig, isNewApp: boolean = false) => {
     try {
         await setDoc(doc(db, 'restaurants', app.id), app, { merge: true });
@@ -327,6 +342,7 @@ const setMenuPrice = async (price: number) => {
 export default {
     setApiAppId,
     getApps,
+    getAppById,
     saveApp,
     deleteAppFromDb,
 
