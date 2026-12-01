@@ -28,7 +28,9 @@ const GestionQR: React.FC<GestionQRProps> = ({ setView }) => {
     useEffect(() => {
         const resolved = resolveAppPublicOrigin(config, availableApps);
         setDomain(resolved);
-        if (!config.publicUrl && resolved) {
+        const currentHost = typeof window !== 'undefined' ? window.location.hostname : '';
+        const isDevPreview = currentHost.startsWith('ais-dev-') || currentHost === 'localhost' || currentHost === '127.0.0.1';
+        if (!config.publicUrl && resolved && !isDevPreview) {
             updateAppConfig({ publicUrl: resolved }).catch(() => {});
         }
     }, [config.id, config.publicUrl]);

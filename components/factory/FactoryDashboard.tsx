@@ -307,8 +307,10 @@ export default function FactoryDashboard() {
         setQrMode('client');
         applyShareUrls(app.id, resolvedOrigin);
 
-        // Fija automáticamente el dominio público en Firestore si la app todavía no lo tenía guardado
-        if (!app.publicUrl && resolvedOrigin) {
+        // Fija automáticamente el dominio público en Firestore solo cuando se abre desde un dominio público real (no desde ais-dev ni localhost)
+        const currentHost = typeof window !== 'undefined' ? window.location.hostname : '';
+        const isDevPreview = currentHost.startsWith('ais-dev-') || currentHost === 'localhost' || currentHost === '127.0.0.1';
+        if (!app.publicUrl && resolvedOrigin && !isDevPreview) {
             updateAppById(app.id, { publicUrl: resolvedOrigin }).catch(err => {
                 console.error('No se pudo fijar el dominio público inicial:', err);
             });
@@ -466,12 +468,22 @@ export default function FactoryDashboard() {
                                         {qrMode === 'client' ? `Carta Cliente — ${sharingApp.name}` : `Acceso Gestión — ${sharingApp.name}`}
                                     </p>
                                     {isQrSafe ? (
-                                        <img
-                                            key={activeQrUrl}
-                                            src={`https://api.qrserver.com/v1/create-qr-code/?data=${encodeURIComponent(activeQrUrl)}&size=320x320&qzone=1&bgcolor=ffffff`}
-                                            alt={qrMode === 'client' ? `QR Cliente ${sharingApp.name}` : `QR Gestión ${sharingApp.name}`}
-                                            className="w-48 h-48 object-contain"
-                                        />
+                                        <>
+                                            <img
+                                                key={activeQrUrl}
+                                                src={`https://api.qrserver.com/v1/create-qr-code/?data=${encodeURIComponent(activeQrUrl)}&size=320x320&qzone=1&bgcolor=ffffff`}
+                                                alt={qrMode === 'client' ? `QR Cliente ${sharingApp.name}` : `QR Gestión ${sharingApp.name}`}
+                                                className="w-48 h-48 object-contain"
+                                            />
+                                            <a
+                                                href={activeQrUrl}
+                                                target="_blank"
+                                                rel="noreferrer"
+                                                className="mt-2 text-[11px] font-bold text-cyan-700 hover:text-cyan-900 underline"
+                                            >
+                                                Probar este enlace ahora ↗
+                                            </a>
+                                        </>
                                     ) : (
                                         <div className="w-48 h-48 flex items-center justify-center text-red-600 text-xs font-semibold text-center px-3">
                                             Configura un dominio público válido para generar el QR.
