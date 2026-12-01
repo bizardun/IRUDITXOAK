@@ -35,6 +35,8 @@ const gestionHome = readText('components/gestion/GestionHome.tsx') || '';
 const gestionQR = readText('components/gestion/GestionQR.tsx') || '';
 const factoryDashboard = readText('components/factory/FactoryDashboard.tsx') || '';
 const appTsx = readText('App.tsx') || '';
+const configContext = readText('context/ConfigContext.tsx') || '';
+const qrUrlsTs = readText('utils/qrUrls.ts') || '';
 const apiTs = readText('services/api.ts') || '';
 const serverTs = readText('server.ts') || '';
 
@@ -57,7 +59,7 @@ check(
         factoryDashboard.includes(kanalaLogoUrl)
 );
 
-// 3. Rutas y QR intactos (Cliente y Propietario)
+// 3. Rutas y QR fijos intactos (Cliente y Propietario — nunca Panel Maestro ni ais-dev)
 check(
     'Rutas QR intactas (&client=true y &admin=true en GestionQR y FactoryDashboard)',
     gestionQR.includes('&client=true') &&
@@ -65,6 +67,21 @@ check(
         factoryDashboard.includes('&client=true') &&
         factoryDashboard.includes('&admin=true') &&
         appTsx.includes("get('admin') === 'true'")
+);
+
+check(
+    'QR fijos blindados (query /?app=, bloqueo de ais-dev y Panel Maestro en utils/qrUrls.ts, GestionQR, FactoryDashboard, ConfigContext y App)',
+    qrUrlsTs.includes('isSafeRestaurantQrUrl') &&
+        qrUrlsTs.includes('ais-dev-') &&
+        qrUrlsTs.includes("params.get('master') === 'true'") &&
+        gestionQR.includes('/?app=') &&
+        !gestionQR.includes('/#/?app=') &&
+        gestionQR.includes('isSafeRestaurantQrUrl') &&
+        factoryDashboard.includes('/?app=') &&
+        !factoryDashboard.includes('/#/?app=') &&
+        factoryDashboard.includes('isSafeRestaurantQrUrl') &&
+        configContext.includes('parseRestaurantRouteFromLocation') &&
+        appTsx.includes('!urlFlags.isDirectRestaurantUrl')
 );
 
 // 4. Frase oficial del cartel QR
