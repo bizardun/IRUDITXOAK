@@ -86,6 +86,35 @@ const DishItem: React.FC<DishItemProps> = ({
     const hasPrice = typeof p.Precio === 'number' ? p.Precio > 0 : Boolean(String(p.Precio || '').trim());
     const formattedPrice = typeof p.Precio === 'number' ? `€${p.Precio.toFixed(2)}` : String(p.Precio);
 
+    if (isMenuMode) {
+        return (
+            <li className="list-none py-1 sm:py-1.5 animate-fade-in">
+                <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-center">
+                    <span
+                        className={`text-[14px] sm:text-[17px] font-medium break-words leading-snug transition-opacity duration-300 ${
+                            isAllergenRestricted
+                                ? (dark ? 'opacity-40 text-white/40 line-through decoration-white/40' : 'opacity-40 text-slate-500 line-through decoration-slate-400')
+                                : (dark ? 'text-white' : 'text-slate-800')
+                        }`}
+                    >
+                        {name}
+                    </span>
+                    {(showAllergens || isAllergenRestricted) && hasAllergens && (
+                        <div className="inline-flex flex-row items-center gap-1 flex-wrap justify-center">
+                            {allergensToDisplay.map((a: any) => (
+                                <div
+                                    key={a}
+                                    className={`w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-full shadow-sm ${allergenColors[a] || 'bg-gray-400'} ${dark ? 'ring-1 ring-white/30' : ''} ${selectedAllergens.includes(a) ? (dark ? 'ring-2 ring-white scale-110' : 'ring-2 ring-slate-700 scale-110') : ''}`}
+                                    title={t.alergenos[a] || a}
+                                ></div>
+                            ))}
+                        </div>
+                    )}
+                </div>
+            </li>
+        );
+    }
+
     return (
         <li className={`list-none py-1.5 sm:py-2 border-b last:border-0 animate-fade-in ${dark ? 'border-white/10' : 'border-slate-50'}`}>
             <div className="flex flex-row items-center justify-between gap-3 sm:gap-4 w-full overflow-hidden">
@@ -113,7 +142,7 @@ const DishItem: React.FC<DishItemProps> = ({
                         </div>
                     )}
 
-                    {!isMenuMode && hasPrice && (
+                    {hasPrice && (
                         <div className={`min-w-[3rem] sm:min-w-[4rem] text-right flex-shrink-0 transition-opacity duration-300 ${isRestricted ? 'opacity-40' : ''}`}>
                             <span
                                 className={`text-[13px] sm:text-base font-bold whitespace-nowrap ${dark ? 'text-white' : 'text-slate-900'}`}
@@ -209,7 +238,7 @@ const ClienteApp: React.FC = () => {
         const activeSet = new Set<string>();
         let contextItems: Plato[] = [];
         if (view === 'menu' && showTabs) {
-            contextItems = activePlatos.filter(p => p.Rol_Menu && p.Rol_Menu !== 'RACION');
+            contextItems = activePlatos.filter(p => p.Rol_Menu && p.Rol_Menu !== 'RACION' && p.Activo_Dia !== false);
         } else {
             const isRaciones = view === 'raciones';
             contextItems = activePlatos.filter(p => {
@@ -222,8 +251,11 @@ const ClienteApp: React.FC = () => {
         return Array.from(activeSet).sort();
     }, [activePlatos, view, showAllergens, showTabs]);
 
-    const toggleCat = (cat: string) => {
-        setExpandedCats(prev => ({ ...prev, [cat]: !prev[cat] }));
+    const toggleCat = (cat: string, defaultOpen: boolean = false) => {
+        setExpandedCats(prev => {
+            const current = prev[cat] ?? defaultOpen;
+            return { ...prev, [cat]: !current };
+        });
     };
 
     const renderGroup = (items: any[], typeLabel: string, catKey: string, isMenuMode: boolean = false, defaultOpen: boolean = false) => {
@@ -239,53 +271,34 @@ const ClienteApp: React.FC = () => {
             hover: 'hover:bg-slate-50 active:bg-slate-100'
         };
         if (items.length === 0) return null;
-        const isExpanded = expandedCats[catKey] ?? (isMenuMode || defaultOpen);
-        const sectionNote = config.sectionNotes?.[catKey]?.[lang] || config.sectionNotes?.[catKey]?.['ES'];
-
-        return (
-            <div key={catKey} className="mb-1 sm:mb-2 overflow-hidden">
-                <button 
-                    onClick={() => !isMenuMode && toggleCat(catKey)}
-                    className={`w-full flex items-center justify-between text-[12px] sm:text-lg font-bold py-3 sm:py-4 px-1 uppercase tracking-wide transition-all border-b ${hc.border} ${hc.text} ${hc.bg} ${!isMenuMode ? hc.hover : 'cursor-default'}`}
-                    style={customColors ? {
-                        backgroundColor: customColors.surface,
-                        color: customColors.accent,
-                        borderColor: `${customColors.accent}35`
-                    } : undefined}
-                >
-                    <div className="flex items-center gap-2 text-left">
-                        {!isMenuMode && (
-                            <span
-                                className={`w-1.5 h-1.5 rounded-full flex-shrink-0 ${themeStyle === 'modern' ? 'bg-blue-500' : themeStyle === 'fresh' ? 'bg-emerald-500' : 'bg-amber-500'}`}
-                                style={customColors ? { backgroundColor: customColors.accent } : undefined}
-                            ></span>
-                        )}
-                        <span>{typeLabel}</span>
-                        {!isMenuMode && <span className="text-[10px] opacity-50 ml-1 font-medium">({items.length})</span>}
-                    </div>
-                    {!isMenuMode && (
-                        <div className={`transition-transform duration-300 ${isExpanded ? 'rotate-180' : ''}`}>
-                            <IconArrowDown className={`w-3.5 h-3.5 sm:w-5 sm:h-5 ${isDarkTheme ? 'text-white/50' : 'text-slate-300'}`} />
-                        </div>
-                    )}
-                </button>
-                
-                <div className={`transition-all duration-300 ease-in-out ${isExpanded ? 'max-h-[6000px] opacity-100 py-1 sm:py-2' : 'max-h-0 opacity-0'}`}>
-                    {sectionNote && (
-                        <p
-                            className={`text-[11px] sm:text-xs italic px-2 py-2 mb-2 rounded-lg border ${isDarkTheme ? 'bg-white/5 border-white/10 text-white/75' : 'bg-slate-50 border-slate-200 text-slate-600'}`}
-                            style={customColors ? { borderColor: `${customColors.accent}30` } : undefined}
+        // El Menú del Día SIEMPRE se muestra desplegado tipo cartel (para Boliña y todos los restaurantes futuros).
+        // Carta y Raciones siempre empiezan minimizadas.
+        if (isMenuMode) {
+            return (
+                <section key={catKey} className="space-y-2.5 sm:space-y-3">
+                    <div className="flex items-center justify-center gap-3 pt-1">
+                        <span
+                            className={`h-px flex-1 max-w-[48px] sm:max-w-[72px] ${isDarkTheme ? 'bg-white/20' : (themeStyle === 'modern' ? 'bg-blue-300' : themeStyle === 'fresh' ? 'bg-emerald-300' : 'bg-amber-300')}`}
+                            style={customColors ? { backgroundColor: `${customColors.accent}60` } : undefined}
+                        />
+                        <h3
+                            className={`text-xs sm:text-sm font-bold uppercase tracking-[0.22em] text-center ${isDarkTheme ? 'text-white/90' : styles.accent}`}
+                            style={customColors ? { color: customColors.accent } : undefined}
                         >
-                            {sectionNote}
-                        </p>
-                    )}
-                    <ul className="space-y-0.5">
+                            {typeLabel}
+                        </h3>
+                        <span
+                            className={`h-px flex-1 max-w-[48px] sm:max-w-[72px] ${isDarkTheme ? 'bg-white/20' : (themeStyle === 'modern' ? 'bg-blue-300' : themeStyle === 'fresh' ? 'bg-emerald-300' : 'bg-amber-300')}`}
+                            style={customColors ? { backgroundColor: `${customColors.accent}60` } : undefined}
+                        />
+                    </div>
+                    <ul className="space-y-0.5 sm:space-y-1">
                         {items.map(p => (
                             <DishItem
                                 key={p.ID_Plato}
                                 p={p}
                                 lang={lang}
-                                isMenuMode={isMenuMode}
+                                isMenuMode={true}
                                 styles={styles}
                                 t={t}
                                 showAllergens={showAllergens}
@@ -293,11 +306,73 @@ const ClienteApp: React.FC = () => {
                                 isKanala={isKanala}
                                 isDarkTheme={isDarkTheme}
                                 accentColor={customColors?.accent}
-                                wrapText={Boolean(customColors)}
+                                wrapText={true}
                             />
                         ))}
                     </ul>
-                </div>
+                </section>
+            );
+        }
+
+        const isExpanded = expandedCats[catKey] ?? defaultOpen;
+        const sectionNote = config.sectionNotes?.[catKey]?.[lang] || config.sectionNotes?.[catKey]?.['ES'];
+
+        return (
+            <div key={catKey} className="mb-1 sm:mb-2 overflow-hidden">
+                <button 
+                    type="button"
+                    onClick={() => toggleCat(catKey, defaultOpen)}
+                    aria-expanded={isExpanded}
+                    className={`w-full flex items-center justify-between text-[12px] sm:text-lg font-bold py-3 sm:py-4 px-1 uppercase tracking-wide transition-all border-b ${hc.border} ${hc.text} ${hc.bg} ${hc.hover}`}
+                    style={customColors ? {
+                        backgroundColor: customColors.surface,
+                        color: customColors.accent,
+                        borderColor: `${customColors.accent}35`
+                    } : undefined}
+                >
+                    <div className="flex items-center gap-2 text-left">
+                        <span
+                            className={`w-1.5 h-1.5 rounded-full flex-shrink-0 ${themeStyle === 'modern' ? 'bg-blue-500' : themeStyle === 'fresh' ? 'bg-emerald-500' : 'bg-amber-500'}`}
+                            style={customColors ? { backgroundColor: customColors.accent } : undefined}
+                        ></span>
+                        <span>{typeLabel}</span>
+                        <span className="text-[10px] opacity-50 ml-1 font-medium">({items.length})</span>
+                    </div>
+                    <div className={`transition-transform duration-300 ${isExpanded ? 'rotate-180' : ''}`}>
+                        <IconArrowDown className={`w-3.5 h-3.5 sm:w-5 sm:h-5 ${isDarkTheme ? 'text-white/50' : 'text-slate-300'}`} />
+                    </div>
+                </button>
+                
+                {isExpanded && (
+                    <div className="py-1 sm:py-2 animate-fade-in">
+                        {sectionNote && (
+                            <p
+                                className={`text-[11px] sm:text-xs italic px-2 py-2 mb-2 rounded-lg border ${isDarkTheme ? 'bg-white/5 border-white/10 text-white/75' : 'bg-slate-50 border-slate-200 text-slate-600'}`}
+                                style={customColors ? { borderColor: `${customColors.accent}30` } : undefined}
+                            >
+                                {sectionNote}
+                            </p>
+                        )}
+                        <ul className="space-y-0.5">
+                            {items.map(p => (
+                                <DishItem
+                                    key={p.ID_Plato}
+                                    p={p}
+                                    lang={lang}
+                                    isMenuMode={false}
+                                    styles={styles}
+                                    t={t}
+                                    showAllergens={showAllergens}
+                                    selectedAllergens={selectedAllergens}
+                                    isKanala={isKanala}
+                                    isDarkTheme={isDarkTheme}
+                                    accentColor={customColors?.accent}
+                                    wrapText={Boolean(customColors)}
+                                />
+                            ))}
+                        </ul>
+                    </div>
+                )}
             </div>
         );
     };
@@ -340,25 +415,85 @@ const ClienteApp: React.FC = () => {
     };
 
     const renderMenu = () => {
-        const menuItems = filteredPlatos.filter(p => p.Rol_Menu && p.Rol_Menu !== 'RACION');
+        // En el Menú del Día solo mostramos los platos disponibles hoy (nunca tachados los que no hay)
+        const menuItems = filteredPlatos.filter(p => p.Rol_Menu && p.Rol_Menu !== 'RACION' && p.Activo_Dia !== false);
         const grouped = { PRIMERO: [] as any[], SEGUNDO: [] as any[], POSTRE: [] as any[] };
         menuItems.forEach(p => p.Rol_Menu && grouped[p.Rol_Menu as keyof typeof grouped]?.push(p));
+
+        const posterSurfaceClass = customColors
+            ? ''
+            : isDarkTheme
+                ? 'bg-neutral-950/60 border-white/25'
+                : themeStyle === 'modern'
+                    ? 'bg-slate-50/80 border-blue-200'
+                    : themeStyle === 'fresh'
+                        ? 'bg-emerald-50/40 border-emerald-200'
+                        : 'bg-[#FDFBF7] border-amber-300/80';
+
+        const posterInnerBorderClass = customColors
+            ? ''
+            : isDarkTheme
+                ? 'border-white/15'
+                : themeStyle === 'modern'
+                    ? 'border-blue-200/70'
+                    : themeStyle === 'fresh'
+                        ? 'border-emerald-200/70'
+                        : 'border-amber-200';
+
         return (
-            <div className="animate-fade-in max-w-2xl mx-auto">
-                <div className="text-center mb-6 sm:mb-10">
-                    <span className={`inline-block border-y-2 py-1 px-8 text-xl sm:text-2xl font-bold ${styles.border} ${isDarkTheme ? 'text-white' : 'text-slate-800'} uppercase tracking-tight`}>
-                        {t.menuDelDia}
-                    </span>
-                </div>
-                <div className="space-y-4">
-                    {grouped.PRIMERO.length > 0 && renderGroup(grouped.PRIMERO, t.primerosPlatos as string, "PRIMERO", true)}
-                    {grouped.SEGUNDO.length > 0 && renderGroup(grouped.SEGUNDO, t.segundosPlatos as string, "SEGUNDO", true)}
-                    {grouped.POSTRE.length > 0 && renderGroup(grouped.POSTRE, t.postres as string, "POSTRE", true)}
-                    {menuItems.length === 0 && selectedAllergens.length > 0 && <div className="text-center py-8 text-slate-400 italic font-bold">Sin resultados</div>}
-                </div>
-                <div className={`mt-8 sm:mt-12 text-center border-t ${styles.border} pt-6 sm:pt-10`}>
-                    <p className={`text-sm sm:text-lg ${isDarkTheme ? 'text-white/70' : 'text-slate-600'}`}>{t.precioPersona}</p>
-                    <p className={`text-2xl sm:text-4xl font-black ${styles.accent}`}>€{menuPrice.toFixed(2)}</p>
+            <div className="animate-fade-in max-w-xl mx-auto">
+                <div
+                    className={`rounded-2xl sm:rounded-3xl p-1.5 sm:p-2 border-2 shadow-sm ${posterSurfaceClass}`}
+                    style={customColors ? {
+                        backgroundColor: customColors.background,
+                        borderColor: `${customColors.accent}70`
+                    } : undefined}
+                >
+                    <div
+                        className={`rounded-xl sm:rounded-2xl border px-4 py-6 sm:px-10 sm:py-9 ${posterInnerBorderClass}`}
+                        style={customColors ? {
+                            backgroundColor: customColors.surface,
+                            borderColor: `${customColors.accent}35`
+                        } : undefined}
+                    >
+                        <div className="text-center mb-6 sm:mb-8">
+                            <span
+                                className={`inline-block border-y-2 py-1.5 px-6 sm:px-10 text-xl sm:text-2xl font-bold ${styles.border} ${isDarkTheme ? 'text-white' : 'text-slate-800'} uppercase tracking-[0.14em]`}
+                                style={customColors ? {
+                                    borderColor: customColors.accent,
+                                    color: customColors.text
+                                } : undefined}
+                            >
+                                {t.menuDelDia}
+                            </span>
+                        </div>
+
+                        <div className="space-y-6 sm:space-y-8">
+                            {grouped.PRIMERO.length > 0 && renderGroup(grouped.PRIMERO, t.primerosPlatos as string, "PRIMERO", true)}
+                            {grouped.SEGUNDO.length > 0 && renderGroup(grouped.SEGUNDO, t.segundosPlatos as string, "SEGUNDO", true)}
+                            {grouped.POSTRE.length > 0 && renderGroup(grouped.POSTRE, t.postres as string, "POSTRE", true)}
+                            {menuItems.length === 0 && (
+                                <div className="text-center py-8 text-slate-400 italic font-medium">
+                                    Sin platos disponibles hoy
+                                </div>
+                            )}
+                        </div>
+
+                        <div
+                            className={`mt-8 sm:mt-10 text-center border-t pt-5 sm:pt-7 ${styles.border}`}
+                            style={customColors ? { borderColor: `${customColors.accent}45` } : undefined}
+                        >
+                            <p className={`text-xs sm:text-sm uppercase tracking-[0.18em] mb-1 ${isDarkTheme ? 'text-white/70' : 'text-slate-500'}`}>
+                                {t.precioPersona}
+                            </p>
+                            <p
+                                className={`text-3xl sm:text-4xl font-black tracking-tight ${styles.accent}`}
+                                style={customColors ? { color: customColors.accent } : undefined}
+                            >
+                                €{menuPrice.toFixed(2)}
+                            </p>
+                        </div>
+                    </div>
                 </div>
             </div>
         );

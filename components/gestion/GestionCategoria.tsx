@@ -137,7 +137,7 @@ const GestionCategoria: React.FC<{ mode: string; setView: (v: any) => void }> = 
 
     useEffect(() => {
         setExpandedCats({});
-    }, [mode]);
+    }, [mode, config.id]);
 
     const groupedPlatos = useMemo(() => {
         const groups: Record<string, any[]> = {};
