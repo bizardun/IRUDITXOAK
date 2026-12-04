@@ -9,7 +9,7 @@ import { useConfig } from '../../context/ConfigContext';
 
 const GestionApp: React.FC = () => {
     const { config, showMasterPanelButton } = useConfig();
-    const [view, setView] = useState<string>(config?.name?.toLowerCase().includes('kanala') ? 'ALL' : 'home');
+    const [view, setView] = useState<string>('home');
     const [isAuthenticated, setIsAuthenticated] = useState<boolean>(() => {
         if (showMasterPanelButton) return true;
         if (typeof window === 'undefined') return false;
@@ -17,13 +17,13 @@ const GestionApp: React.FC = () => {
     });
 
     useEffect(() => {
-        setView(config?.name?.toLowerCase().includes('kanala') ? 'ALL' : 'home');
+        setView('home');
         if (showMasterPanelButton) {
             setIsAuthenticated(true);
         } else if (typeof window !== 'undefined') {
             setIsAuthenticated(sessionStorage.getItem(`admin_auth_${config.id}`) === 'true');
         }
-    }, [config.id, config.name, showMasterPanelButton]);
+    }, [config.id, showMasterPanelButton]);
 
     const handleLogin = () => {
         if (typeof window !== 'undefined') {

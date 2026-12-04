@@ -36,13 +36,19 @@ export default function GestionHome({ setView }: { setView: (v: any) => void }) 
 
     return (
         <div className="max-w-4xl mx-auto p-6">
-            {isBolina ? (
+            {isKanala ? (
+                <img
+                    src="https://www.kanalabeach.eus/wp-content/uploads/2024/06/kanala-logos_LOGO-HORIZONTAL-zuria.png"
+                    alt={config.name}
+                    className="h-14 sm:h-16 mx-auto object-contain mb-4"
+                />
+            ) : isBolina ? (
                 <img
                     src="/logo-bolina.jpg"
                     alt={config.name}
                     className="h-20 sm:h-24 mx-auto object-contain mb-3 mix-blend-multiply"
                 />
-            ) : (!isKanala && config.logoUrl) ? (
+            ) : config.logoUrl ? (
                 isDarkCustom ? (
                     <div className="flex justify-center mb-4">
                         <div className="bg-white rounded-2xl p-2 shadow-md border border-amber-400/50">

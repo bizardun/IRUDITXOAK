@@ -4,14 +4,6 @@ import { useData } from '../../context/DataContext';
 import { useConfig } from '../../context/ConfigContext';
 import { translations } from '../../constants';
 import { IconChevronLeft, IconPlus, IconEdit, IconSort, IconArrowUp, IconArrowDown, IconAllergy, IconX } from '../icons';
-const IconQR = () => (
-  <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-    <rect x="3" y="3" width="7" height="7"></rect>
-    <rect x="14" y="3" width="7" height="7"></rect>
-    <rect x="14" y="14" width="7" height="7"></rect>
-    <path d="M3 14h7v7H3z"></path>
-  </svg>
-);
 import { Switch } from '../ui/Switch';
 import { EditablePrice } from '../ui/EditablePrice';
 import api from '../../services/api';
@@ -363,22 +355,14 @@ const GestionCategoria: React.FC<{ mode: string; setView: (v: any) => void }> = 
 
             <div className={`sticky top-0 z-40 flex flex-wrap items-center justify-between mb-4 p-3 rounded-lg shadow-md border gap-3 ${tc.headerBg} ${tc.border}`}>
                 <div className="flex items-center gap-3">
-                    {!(isKanala && mode === 'ALL') ? (
-                        <button onClick={() => setView('home')} className="flex items-center gap-2 group text-left transition-colors">
-                            <div className={`p-2 rounded-full transition-colors ${isDarkTheme ? 'bg-neutral-800 group-hover:bg-neutral-700 text-neutral-300' : 'bg-slate-100 group-hover:bg-slate-200 text-slate-600'}`}>
-                                <IconChevronLeft className="w-6 h-6" />
-                            </div>
-                            <h2 className={`text-xl sm:text-2xl font-bold font-lora capitalize transition-colors ${isDarkTheme ? 'text-white' : 'text-slate-800 group-hover:text-slate-900'}`}>
-                                {mode === 'raciones' ? 'Gestión Raciones' : (mode === 'carta' || mode === 'ALL') ? 'Carta Principal' : (translations['ES']?.tipos as any)?.[mode] || mode}
-                            </h2>
-                        </button>
-                    ) : (
-                        <div className="flex items-center gap-2 pl-2">
-                            <h2 className={`text-xl sm:text-2xl font-bold font-lora capitalize ${tc.text}`}>
-                                Panel de Gestión
-                            </h2>
+                    <button onClick={() => setView('home')} className="flex items-center gap-2 group text-left transition-colors">
+                        <div className={`p-2 rounded-full transition-colors ${isDarkTheme ? 'bg-neutral-800 group-hover:bg-neutral-700 text-neutral-300' : 'bg-slate-100 group-hover:bg-slate-200 text-slate-600'}`}>
+                            <IconChevronLeft className="w-6 h-6" />
                         </div>
-                    )}
+                        <h2 className={`text-xl sm:text-2xl font-bold font-lora capitalize transition-colors ${isDarkTheme ? 'text-white' : 'text-slate-800 group-hover:text-slate-900'}`}>
+                            {mode === 'raciones' ? 'Gestión Raciones' : (mode === 'carta' || mode === 'ALL') ? 'Carta Principal' : (translations['ES']?.tipos as any)?.[mode] || mode}
+                        </h2>
+                    </button>
                 </div>
 
                 {mode === 'menu' && (
@@ -413,12 +397,6 @@ const GestionCategoria: React.FC<{ mode: string; setView: (v: any) => void }> = 
                     <button onClick={handleManualSave} disabled={saving} className="bg-amber-500 text-white px-3 py-1.5 rounded-lg text-sm font-bold shadow hover:bg-amber-600 transition-colors flex items-center gap-2">
                          {saving ? '...' : 'Guardar'}
                     </button>
-                    
-                    {isKanala && mode === 'ALL' && (
-                        <button onClick={() => setView('qr')} className="flex items-center gap-1 bg-neutral-800 text-white px-3 py-1.5 rounded-lg text-sm font-bold shadow hover:bg-neutral-700 transition-colors border border-white/20">
-                            <IconQR /> QR
-                        </button>
-                    )}
                     <a 
                         href="/copia_seguridad/copia_completa_v1_v2.zip" 
                         download="copia_completa_v1_v2.zip" 
