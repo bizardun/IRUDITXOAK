@@ -59,27 +59,26 @@ check(
         factoryDashboard.includes(kanalaLogoUrl)
 );
 
-// 3. Rutas y QR fijos intactos (Cliente y Propietario — nunca Panel Maestro ni ais-dev)
+// 3. Rutas y QR fijos intactos en GestionQR (y eliminados por completo del Panel Maestro)
 check(
-    'Rutas QR intactas (&client=true y &admin=true en GestionQR y FactoryDashboard)',
+    'Rutas QR intactas (&client=true y &admin=true en GestionQR) y sin QR en Panel Maestro',
     gestionQR.includes('&client=true') &&
         gestionQR.includes('&admin=true') &&
-        factoryDashboard.includes('&client=true') &&
-        factoryDashboard.includes('&admin=true') &&
+        !factoryDashboard.includes('api.qrserver.com') &&
+        !factoryDashboard.includes('&client=true') &&
+        !factoryDashboard.includes('&admin=true') &&
+        !factoryDashboard.includes('handleShareClick') &&
         appTsx.includes("get('admin') === 'true'")
 );
 
 check(
-    'QR fijos blindados (query /?app=, bloqueo de ais-dev y Panel Maestro en utils/qrUrls.ts, GestionQR, FactoryDashboard, ConfigContext y App)',
+    'QR fijos blindados (query /?app=, bloqueo de ais-dev y Panel Maestro en utils/qrUrls.ts, GestionQR, ConfigContext y App)',
     qrUrlsTs.includes('isSafeRestaurantQrUrl') &&
         qrUrlsTs.includes('ais-dev-') &&
         qrUrlsTs.includes("params.get('master') === 'true'") &&
         gestionQR.includes('/?app=') &&
         !gestionQR.includes('/#/?app=') &&
         gestionQR.includes('isSafeRestaurantQrUrl') &&
-        factoryDashboard.includes('/?app=') &&
-        !factoryDashboard.includes('/#/?app=') &&
-        factoryDashboard.includes('isSafeRestaurantQrUrl') &&
         configContext.includes('parseRestaurantRouteFromLocation') &&
         appTsx.includes('!urlFlags.isDirectRestaurantUrl')
 );

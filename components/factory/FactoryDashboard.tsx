@@ -4,21 +4,9 @@ import { useConfig } from '../../context/ConfigContext';
 import { ThemeConfig, RestaurantConfig, UploadedAppFile } from '../../types';
 import { generateRestaurantZip } from '../../services/zipService';
 import api from '../../services/api';
-import {
-    resolveAppPublicOrigin,
-    normalizePublicOrigin,
-    isSafeRestaurantQrUrl,
-} from '../../utils/qrUrls';
-
 
 // --- ICONOS LOCALES ---
-const IconShare = (props: React.SVGProps<SVGSVGElement>) => <svg {...props} xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"></path><polyline points="16 6 12 2 8 6"></polyline><line x1="12" y1="2" x2="12" y2="15"></line></svg>;
-const IconRocket = (props: React.SVGProps<SVGSVGElement>) => <svg {...props} xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"></path><path d="m12 15-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"></path><path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0"></path><path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5"></path></svg>;
-const IconCopy = (props: React.SVGProps<SVGSVGElement>) => <svg {...props} xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>;
-const IconCheck = (props: React.SVGProps<SVGSVGElement>) => <svg {...props} xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>;
-const IconWhatsapp = (props: React.SVGProps<SVGSVGElement>) => <svg {...props} xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path></svg>;
 const IconDownload = (props: React.SVGProps<SVGSVGElement>) => <svg {...props} xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>;
-const IconEye = (props: React.SVGProps<SVGSVGElement>) => <svg {...props} xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>;
 const IconLock = (props: React.SVGProps<SVGSVGElement>) => <svg {...props} xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>;
 
 export default function FactoryDashboard() {
@@ -41,18 +29,6 @@ export default function FactoryDashboard() {
     
     // Estado para confirmación de borrado
     const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
-    
-    // Estado para Compartir / Desplegar
-    const [sharingApp, setSharingApp] = useState<RestaurantConfig | null>(null);
-    const [shareOrigin, setShareOrigin] = useState('');
-    const [savingOrigin, setSavingOrigin] = useState(false);
-    const [originSavedMsg, setOriginSavedMsg] = useState('');
-    const [clientUrl, setClientUrl] = useState('');
-    const [adminUrl, setAdminUrl] = useState('');
-    const [copiedClient, setCopiedClient] = useState(false);
-    const [copiedAdmin, setCopiedAdmin] = useState(false);
-    const [qrMode, setQrMode] = useState<'client' | 'admin'>('client');
-    
 
     // Estado para Vista Previa
     const [passwordApp, setPasswordApp] = useState<RestaurantConfig | null>(null);
@@ -288,57 +264,6 @@ export default function FactoryDashboard() {
         setConfirmDeleteId(null);
     };
 
-    const applyShareUrls = (appId: string, origin: string) => {
-        const cleanOrigin = normalizePublicOrigin(origin);
-        if (!cleanOrigin || !appId) return;
-        const safeId = encodeURIComponent(appId.trim());
-        setClientUrl(`${cleanOrigin}/?app=${safeId}&client=true`);
-        setAdminUrl(`${cleanOrigin}/?app=${safeId}&admin=true`);
-    };
-
-    const handleShareClick = (e: React.MouseEvent, app: RestaurantConfig) => {
-        e.stopPropagation();
-        const resolvedOrigin = resolveAppPublicOrigin(app, availableApps);
-        setSharingApp(app);
-        setShareOrigin(resolvedOrigin);
-        setOriginSavedMsg('');
-        setCopiedClient(false);
-        setCopiedAdmin(false);
-        setQrMode('client');
-        applyShareUrls(app.id, resolvedOrigin);
-
-        // Fija automáticamente el dominio público en Firestore solo cuando se abre desde un dominio público real (no desde ais-dev ni localhost)
-        const currentHost = typeof window !== 'undefined' ? window.location.hostname : '';
-        const isDevPreview = currentHost.startsWith('ais-dev-') || currentHost === 'localhost' || currentHost === '127.0.0.1';
-        if (!app.publicUrl && resolvedOrigin && !isDevPreview) {
-            updateAppById(app.id, { publicUrl: resolvedOrigin }).catch(err => {
-                console.error('No se pudo fijar el dominio público inicial:', err);
-            });
-        }
-    };
-
-    const handleSaveShareOrigin = async () => {
-        if (!sharingApp) return;
-        const normalized = normalizePublicOrigin(shareOrigin);
-        if (!normalized) {
-            setOriginSavedMsg('Introduce un dominio válido (ej: https://mi-app.vercel.app)');
-            return;
-        }
-        setSavingOrigin(true);
-        setOriginSavedMsg('');
-        try {
-            await updateAppById(sharingApp.id, { publicUrl: normalized });
-            setShareOrigin(normalized);
-            setSharingApp(prev => (prev ? { ...prev, publicUrl: normalized } : prev));
-            applyShareUrls(sharingApp.id, normalized);
-            setOriginSavedMsg('Dominio fijo guardado para esta app.');
-        } catch {
-            setOriginSavedMsg('No se pudo guardar el dominio.');
-        } finally {
-            setSavingOrigin(false);
-        }
-    };
-
     const handlePasswordClick = (e: React.MouseEvent, app: RestaurantConfig) => {
         e.stopPropagation();
         setPasswordApp(app);
@@ -363,8 +288,6 @@ export default function FactoryDashboard() {
         await updateAppById(websiteApp.id, { officialWebsite: newWebsite.trim() });
         setWebsiteApp(null);
     };
-
-    const closeShare = () => { setSharingApp(null); setCopiedClient(false); setCopiedAdmin(false); };
     
     const handleDownloadApp = async (e: React.MouseEvent, app: RestaurantConfig) => {
         e.stopPropagation();
@@ -420,128 +343,6 @@ export default function FactoryDashboard() {
     return (
         <div className="min-h-screen bg-[#0b0f12] text-white font-sans p-4 sm:p-8 relative">
             
-            {/* Modal de Compartir / QR Fijos */}
-            {sharingApp && (() => {
-                const activeQrUrl = qrMode === 'client' ? clientUrl : adminUrl;
-                const isQrSafe = isSafeRestaurantQrUrl(activeQrUrl, sharingApp.id, qrMode);
-                return (
-                <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/80 backdrop-blur-sm animate-fade-in overflow-y-auto">
-                    <div className="bg-slate-800 border border-slate-600 w-full max-w-md rounded-2xl shadow-2xl overflow-hidden relative my-auto">
-                        <button onClick={closeShare} className="absolute top-4 right-4 text-slate-400 hover:text-white z-10">
-                            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
-                        </button>
-                        <div className="p-6 flex flex-col items-center text-center max-h-[90vh] overflow-y-auto">
-                            <div className="w-full space-y-4 text-left">
-                                <div className="space-y-1 text-center pr-4">
-                                    <h3 className="text-xl font-bold text-white">QR Fijos — {sharingApp.name}</h3>
-                                    <p className="text-slate-400 text-xs">Cada enlace apunta directamente a esta app (nunca al Panel Maestro).</p>
-                                </div>
-
-                                {/* Selector de QR Cliente vs Gestión */}
-                                <div className="grid grid-cols-2 gap-2 bg-slate-900 p-1 rounded-xl border border-slate-700">
-                                    <button
-                                        type="button"
-                                        onClick={() => setQrMode('client')}
-                                        className={`py-2 px-3 rounded-lg text-xs font-bold transition-all ${qrMode === 'client' ? 'bg-emerald-600 text-white shadow' : 'text-slate-400 hover:text-white'}`}
-                                    >
-                                        🍽️ QR Carta Cliente
-                                    </button>
-                                    <button
-                                        type="button"
-                                        onClick={() => setQrMode('admin')}
-                                        className={`py-2 px-3 rounded-lg text-xs font-bold transition-all ${qrMode === 'admin' ? 'bg-blue-600 text-white shadow' : 'text-slate-400 hover:text-white'}`}
-                                    >
-                                        🔒 QR Gestión (Dueño)
-                                    </button>
-                                </div>
-
-                                {/* Código QR verificado */}
-                                <div className="p-4 bg-white rounded-xl flex flex-col items-center justify-center border-4 border-slate-700">
-                                    {sharingApp.name.toLowerCase().includes('kanala') ? (
-                                        <img src="https://www.kanalabeach.eus/wp-content/uploads/2024/06/kanala-logos_LOGO-HORIZONTAL-zuria.png" alt={sharingApp.name} style={{ filter: 'invert(1)' }} className="h-10 object-contain mb-2" />
-                                    ) : (sharingApp.name.toLowerCase().includes('boliña') || sharingApp.id === 'bolina_viejo_v1') ? (
-                                        <img src="/logo-bolina.jpg" alt={sharingApp.name} className="h-14 object-contain mb-2 mix-blend-multiply" />
-                                    ) : sharingApp.logoUrl ? (
-                                        <img src={sharingApp.logoUrl} alt={sharingApp.name} className="h-14 object-contain mb-2" />
-                                    ) : null}
-                                    <p className={`font-bold mb-2 text-xs uppercase tracking-wider ${qrMode === 'client' ? 'text-emerald-700' : 'text-blue-700'}`}>
-                                        {qrMode === 'client' ? `Carta Cliente — ${sharingApp.name}` : `Acceso Gestión — ${sharingApp.name}`}
-                                    </p>
-                                    {isQrSafe ? (
-                                        <>
-                                            <img
-                                                key={activeQrUrl}
-                                                src={`https://api.qrserver.com/v1/create-qr-code/?data=${encodeURIComponent(activeQrUrl)}&size=320x320&qzone=1&bgcolor=ffffff`}
-                                                alt={qrMode === 'client' ? `QR Cliente ${sharingApp.name}` : `QR Gestión ${sharingApp.name}`}
-                                                className="w-48 h-48 object-contain"
-                                            />
-                                            <a
-                                                href={activeQrUrl}
-                                                target="_blank"
-                                                rel="noreferrer"
-                                                className="mt-2 text-[11px] font-bold text-cyan-700 hover:text-cyan-900 underline"
-                                            >
-                                                Probar este enlace ahora ↗
-                                            </a>
-                                        </>
-                                    ) : (
-                                        <div className="w-48 h-48 flex items-center justify-center text-red-600 text-xs font-semibold text-center px-3">
-                                            Configura un dominio público válido para generar el QR.
-                                        </div>
-                                    )}
-                                </div>
-
-                                {/* Enlaces fijos copiables */}
-                                <div className="space-y-2">
-                                    <label className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">🍽️ Enlace Fijo Cliente</label>
-                                    <div className="bg-slate-900 rounded-xl p-2.5 flex items-center gap-2 border border-emerald-900/50">
-                                        <input readOnly value={clientUrl} className="bg-transparent text-emerald-400 text-[11px] font-mono flex-1 outline-none" />
-                                        <button onClick={() => { navigator.clipboard.writeText(clientUrl); setCopiedClient(true); setTimeout(() => setCopiedClient(false), 2000); }} className={`p-2 rounded-lg transition-all ${copiedClient ? 'bg-emerald-500 text-white' : 'bg-slate-800 text-slate-400 hover:text-white'}`}>{copiedClient ? <IconCheck /> : <IconCopy />}</button>
-                                    </div>
-                                </div>
-
-                                <div className="space-y-2">
-                                    <label className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">🔒 Enlace Fijo Gestión (Propietario)</label>
-                                    <div className="bg-slate-900 rounded-xl p-2.5 flex items-center gap-2 border border-blue-900/50">
-                                        <input readOnly value={adminUrl} className="bg-transparent text-blue-400 text-[11px] font-mono flex-1 outline-none" />
-                                        <button onClick={() => { navigator.clipboard.writeText(adminUrl); setCopiedAdmin(true); setTimeout(() => setCopiedAdmin(false), 2000); }} className={`p-2 rounded-lg transition-all ${copiedAdmin ? 'bg-blue-500 text-white' : 'bg-slate-800 text-slate-400 hover:text-white'}`}>{copiedAdmin ? <IconCheck /> : <IconCopy />}</button>
-                                    </div>
-                                </div>
-
-                                {/* Dominio público fijo editable */}
-                                <div className="space-y-1.5 pt-2 border-t border-slate-700/70">
-                                    <label className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">🌐 Dominio Público Fijo</label>
-                                    <div className="flex gap-2">
-                                        <input
-                                            type="text"
-                                            value={shareOrigin}
-                                            onChange={(e) => setShareOrigin(e.target.value)}
-                                            className="flex-1 bg-slate-900 border border-slate-600 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 font-mono outline-none focus:border-cyan-400"
-                                            placeholder="https://tu-dominio.vercel.app"
-                                        />
-                                        <button
-                                            type="button"
-                                            onClick={handleSaveShareOrigin}
-                                            disabled={savingOrigin}
-                                            className="px-3 py-1.5 bg-cyan-600 hover:bg-cyan-500 text-white rounded-lg text-xs font-bold transition-colors disabled:opacity-50"
-                                        >
-                                            {savingOrigin ? '...' : 'Fijar'}
-                                        </button>
-                                    </div>
-                                    {originSavedMsg && <p className="text-[11px] text-emerald-400">{originSavedMsg}</p>}
-                                </div>
-
-                                <div className="grid grid-cols-2 gap-3 pt-1">
-                                    <a href={`https://wa.me/?text=${encodeURIComponent(`Mira nuestra carta: ${clientUrl}`)}`} target="_blank" rel="noreferrer" className="flex items-center justify-center gap-2 bg-[#25D366] hover:bg-[#20bd5a] text-white py-2.5 rounded-xl font-bold text-xs transition-colors"><IconWhatsapp /> Enviar Cliente</a>
-                                    <a href={`https://wa.me/?text=${encodeURIComponent(`Acceso Gestión (${sharingApp.name}): ${adminUrl}`)}`} target="_blank" rel="noreferrer" className="flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-500 text-white py-2.5 rounded-xl font-bold text-xs transition-colors"><IconLock /> Enviar Gestión</a>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-                );
-            })()}
-
             {/* Modal de Configurar Web */}
             {websiteApp && (
                 <div className="fixed inset-0 bg-slate-900/80 z-[100] flex items-center justify-center p-4">
@@ -755,12 +556,6 @@ export default function FactoryDashboard() {
                                                 <IconLock /> Contraseña
                                             </button>
                                             <button 
-                                                onClick={(e) => handleShareClick(e, app)}
-                                                className="flex-1 flex items-center justify-center gap-1.5 bg-[#0f172a] hover:bg-[#1e293b] text-cyan-300 py-1.5 rounded-lg text-xs font-bold transition-all border border-cyan-800/50 hover:border-cyan-400 hover:shadow-[0_0_10px_rgba(34,211,238,0.3)]"
-                                            >
-                                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><path d="M3 14h7v7H3z"/></svg> QR
-                                            </button>
-                                            <button 
                                                 onClick={(e) => handleWebsiteClick(e, app)}
                                                 className="flex-1 flex items-center justify-center gap-1.5 bg-[#0f172a] hover:bg-[#1e293b] text-cyan-300 py-1.5 rounded-lg text-xs font-bold transition-all border border-cyan-800/50 hover:border-cyan-400 hover:shadow-[0_0_10px_rgba(34,211,238,0.3)]"
                                                 title="Configurar Web Oficial"
@@ -777,7 +572,6 @@ export default function FactoryDashboard() {
                                                  <button onClick={(e) => handleDownloadApp(e, app)} disabled={isZipping} className="bg-[#0f172a] border border-indigo-500/50 hover:border-indigo-400 text-indigo-400 p-2 rounded-lg transition-all hover:shadow-[0_0_10px_rgba(99,102,241,0.4)]" title="Descargar ZIP">
                                                     {isZipping ? <svg className="animate-spin h-4 w-4" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg> : <IconDownload />}
                                                 </button>
-                                                <button onClick={(e) => handleShareClick(e, app)} className="bg-[#0f172a] border border-fuchsia-500/50 hover:border-fuchsia-400 text-fuchsia-400 p-2 rounded-lg transition-all hover:shadow-[0_0_10px_rgba(217,70,239,0.4)]" title="Desplegar"><IconRocket /></button>
                                                 <button className="bg-[#0b1727] border border-cyan-500/50 hover:border-cyan-400 text-cyan-300 text-xs font-bold px-3 py-2 rounded-lg transition-all flex items-center gap-1 hover:shadow-[0_0_10px_rgba(34,211,238,0.5)]">Abrir <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></button>
                                             </div>
                                         )}
